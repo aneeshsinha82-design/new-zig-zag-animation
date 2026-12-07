@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zigzag Reel Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#06080c;--pn:#0d1118;--ln:#1e2735;--tx:#d6dfec;--mu:#7d8da3;--ac:#4aa3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px "Chakra Petch",system-ui,sans-serif;display:grid;grid-template-columns:400px 1fr;min-height:100vh}
+aside{background:var(--pn);border-right:1px solid var(--ln);padding:18px;overflow:auto;height:100vh}
+h1{font-size:20px;margin:0 0 4px}p.s{color:var(--mu);margin:0 0 16px;font-size:12.5px;line-height:1.5}
+label{display:block;color:var(--mu);font-size:12px;margin:12px 0 4px}
+input[type=text],textarea,select{width:100%;background:#080b11;border:1px solid var(--ln);color:var(--tx);border-radius:6px;padding:8px;font:inherit}
+textarea{resize:vertical;height:56px}input[type=range]{width:100%}
+button,.btn{background:#161e2b;border:1px solid var(--ln);color:var(--tx);border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer;display:inline-block}
+button:hover,.btn:hover{border-color:var(--ac)}button.p{background:var(--ac);color:#04101e;border-color:var(--ac);font-weight:700}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.ch{display:grid;grid-template-columns:44px 1fr 34px auto;gap:6px;align-items:center;margin:6px 0;background:#0a0e15;border:1px solid var(--ln);border-radius:8px;padding:6px}
+.ch canvas{width:44px;height:60px;object-fit:contain;background:#111722;border-radius:4px;cursor:pointer}.ch input[type=color]{width:34px;height:30px;border:0;background:none;padding:0}
+.ch .mv{display:flex;flex-direction:column;gap:2px}.ch .mv button{padding:0 6px;font-size:11px;line-height:16px}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;height:100vh}
+#out{height:calc(100vh - 110px);aspect-ratio:9/16;max-width:100%;border-radius:10px;border:1px solid var(--ln);background:#000}
+.bar{display:flex;gap:8px;align-items:center;width:min(100%,520px)}.bar input{flex:1}#msg{color:var(--mu);font-size:12px;min-width:90px}
+@media(max-width:820px){body{grid-template-columns:1fr}aside,main{height:auto}#out{height:70vh}}
+</style></head><body>
+<aside>
+<h1>Zigzag Reel Maker</h1>
+<p class="s">Add your character pictures. The camera climbs a 3D staircase, stops at each one, and shows its name. Export a vertical 9:16 video.</p>
+<label>Title (one line per row)</label><textarea id="title">YOU CAN ONLY
+CHOOSE ONE.</textarea>
+<div class="row" style="margin-top:12px"><label class="btn p" style="margin:0;text-align:center">+ Add pictures<input id="add" type="file" accept="image/*" multiple hidden></label><label class="btn" style="margin:0;text-align:center">Music<input id="mus" type="file" accept="audio/*" hidden></label></div>
+<div id="list"></div>
+<label><input type="checkbox" id="cut" checked> Auto-remove plain background (for non-PNG pictures)</label>
+<input type="range" id="tol" min="15" max="120" value="55" title="Background tolerance">
+<label>Seconds per character: <b id="hv">1.8</b></label><input type="range" id="hold" min="1.2" max="4" step=".1" value="1.8">
+<div class="row"><div><label>Closing text</label><input type="text" id="o1" value="FOLLOW FOR MORE"></div><div><label>Handle</label><input type="text" id="o2" value="@yourhandle"></div></div>
+<label>Small watermark (optional)</label><input type="text" id="wm" placeholder="@yourhandle">
+<div class="row"><div><label>Quality</label><select id="q"><option value="720">720 × 1280</option><option value="1080" selected>1080 × 1920</option></select></div><div><label>Scene mood</label><select id="mood"><option value="0">Blue night</option><option value="1">Warm dusk</option><option value="2">Violet haze</option></select></div></div>
+</aside>
+<main>
+<canvas id="out" width="1080" height="1920"></canvas>
+<div class="bar"><button id="pl" class="p">Play</button><input type="range" id="sc" min="0" max="1" step=".01" value="0"><button id="rec">Export video</button><span id="msg"></span></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),cv=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const out=$('#out'),X=out.getContext('2d'),msg=m=>$('#msg').textContent=m;
+const ease=u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;
+
+/* ---------- characters ---------- */
+function ph(col){const c=cv(420,720),g=c.getContext('2d');g.shadowColor=col;g.shadowBlur=28;g.strokeStyle=col;g.lineWidth=5;g.fillStyle='#07090d';
+ g.beginPath();g.arc(210,170,110,0,7);g.fill();g.stroke();g.beginPath();g.roundRect(105,290,210,260,60);g.fill();g.stroke();
+ g.beginPath();g.roundRect(125,520,76,170,30);g.roundRect(219,520,76,170,30);g.fillStyle=col;g.fill();
+ g.fillStyle='#fff';g.shadowColor='#fff';[[165,-.3],[255,.3]].forEach(([x,r])=>{g.beginPath();g.ellipse(x,175,32,13,r,0,7);g.fill()});return c}
+const D=[['Motivation','#ffb21e'],['Obsession','#ff7a1a'],['Ego','#b45cff'],['Hunger','#2cff7a'],['Pain','#ff3b30'],['Discipline','#2f8cff']];
+let chars=D.map(([name,color])=>({name,color,raw:ph(color),ph:1}));
+
+function crop(c){const g=c.getContext('2d',{willReadFrequently:true}),w=c.width,h=c.height,p=g.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=0,y1=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(p[(y*w+x)*4+3]>25){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ if(x1<=x0)return c;const o=cv(x1-x0+1,y1-y0+1);o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o}
+function cut(src,tol,on){const k=Math.min(1,900/src.height),w=Math.round(src.width*k),h=Math.round(src.height*k),c=cv(w,h),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(src,0,0,w,h);
+ const d=g.getImageData(0,0,w,h),p=d.data;if(!on||p[3]<250||p[(w-1)*4+3]<250)return crop(c);
+ const r=[0,0,0];[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].forEach(([x,y])=>{for(let j=0;j<3;j++)r[j]+=p[(y*w+x)*4+j]/4});
+ const seen=new Uint8Array(w*h),st=[],pu=(x,y)=>{if(x<0||y<0||x>=w||y>=h)return;const i=y*w+x;if(seen[i])return;const o=i*4;if(Math.hypot(p[o]-r[0],p[o+1]-r[1],p[o+2]-r[2])>tol)return;seen[i]=1;st.push(i)};
+ for(let x=0;x<w;x++){pu(x,0);pu(x,h-1)}for(let y=0;y<h;y++){pu(0,y);pu(w-1,y)}
+ while(st.length){const i=st.pop(),x=i%w,y=(i-x)/w;p[i*4+3]=0;pu(x+1,y);pu(x-1,y);pu(x,y+1);pu(x,y-1)}
+ g.putImageData(d,0,0);return crop(c)}
+const prep=()=>chars.forEach(c=>c.cv=c.ph?c.raw:cut(c.raw,+$('#tol').value,$('#cut').checked));
+const load=f=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=URL.createObjectURL(f)});
+const PAL=['#ffb21e','#ff7a1a','#b45cff','#2cff7a','#ff3b30','#2f8cff','#ff4fa3','#19e6d0'];
+$('#add').onchange=async e=>{if(chars.every(c=>c.ph))chars=[];for(const f of e.target.files){chars.push({name:f.name.replace(/\.[^.]+$/,'').slice(0,18),color:PAL[chars.length%8],raw:await load(f)})}e.target.value='';changed()};
+function list(){const L=$('#list');L.innerHTML='';chars.forEach((c,i)=>{const r=document.createElement('div');r.className='ch';
+ const t=cv(88,120),g=t.getContext('2d'),s=Math.min(88/c.cv.width,120/c.cv.height);g.drawImage(c.cv,(88-c.cv.width*s)/2,(120-c.cv.height*s)/2,c.cv.width*s,c.cv.height*s);
+ t.title='Click to replace picture';t.onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=async()=>{c.raw=await load(f.files[0]);c.ph=0;changed()};f.click()};
+ const n=document.createElement('input');n.type='text';n.value=c.name;n.oninput=()=>{c.name=n.value;draw(+$('#sc').value)};
+ const k=document.createElement('input');k.type='color';k.value=c.color;k.oninput=()=>{c.color=k.value;build();draw(+$('#sc').value)};
+ const m=document.createElement('div');m.className='mv';[['▲',-1],['▼',1],['✕',0]].forEach(([l,d])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{if(!d)chars.splice(i,1);else if(chars[i+d])[chars[i],chars[i+d]]=[chars[i+d],chars[i]];changed()};m.append(b)});
+ r.append(t,n,k,m);L.append(r)})}
+
+/* ---------- 3D scene ---------- */
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),S=new THREE.Scene(),C=new THREE.PerspectiveCamera(50,9/16,.1,90);
+const SH=.32,SD=.9,MOODS=[[0x05070d,0x9cc4ff,0x1b2433],[0x0d0705,0xffc48a,0x2a2019],[0x090610,0xc9a8ff,0x211a30]];
+const gt=(()=>{const c=cv(128,128),g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const glow=(col,sx,sy,o)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:gt,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:o,fog:false}));s.scale.set(sx,sy,1);return s};
+let G=new THREE.Group(),dust,pos=[],wide={},K=[],total=10;
+S.add(G);
+function build(){S.remove(G);G.traverse(o=>{o.geometry&&o.geometry.dispose()});G=new THREE.Group();S.add(G);
+ const n=chars.length,N=3+4*Math.max(n-1,1)+12,M=MOODS[+$('#mood').value];S.background=new THREE.Color(M[0]);S.fog=new THREE.FogExp2(M[0],.042);
+ const sm=new THREE.MeshStandardMaterial({color:M[2],roughness:.35,metalness:.3}),cm=new THREE.MeshStandardMaterial({color:0x0b0f17,roughness:.8});
+ for(let i=0;i<N;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(18,SH*(i+1),SD),sm);b.position.set(0,SH*(i+1)/2,-i*SD);G.add(b)}
+ for(let j=0;j<N;j+=3)for(const s of[-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(1.3,18,1.3),cm);b.position.set(s*7.2,SH*j+7,-j*SD);G.add(b)}
+ const top=SH*N;G.add(Object.assign(glow(M[1],18,18,.95),{position:new THREE.Vector3(0,top+3.5,-N*SD-1)}));
+ G.add(new THREE.AmbientLight(0x4a5878,.9));const dl=new THREE.DirectionalLight(M[1],.45);dl.position.set(2,9,8);G.add(dl);
+ const sp=new THREE.SpotLight(M[1],1.6,60,.5,.6);sp.position.set(0,top+8,-N*SD+2);sp.target.position.set(0,top-6,-N*SD+14);G.add(sp,sp.target);
+ const dp=[];for(let i=0;i<600;i++)dp.push((Math.random()-.5)*16,Math.random()*top+1,4-Math.random()*(N*SD+8));
+ const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));
+ dust=new THREE.Points(dg,new THREE.PointsMaterial({size:.07,color:M[1],transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));G.add(dust);
+ pos=chars.map((c,i)=>{const nn=3+i*4,side=i%2?1:-1,x=(i===n-1&&n>2)?0:side*(2.1+(i%3)*.45),y=SH*(nn+1),z=-nn*SD;
+  if(c.tex)c.tex.dispose();c.tex=new THREE.CanvasTexture(c.cv);const a=c.cv.width/c.cv.height;let h=3.2,w=h*a;if(w>3.6){w=3.6;h=w/a}
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:c.tex,transparent:true,alphaTest:.05}));m.position.set(x,y+h/2,z);G.add(m);
+  G.add(Object.assign(glow(c.color,w*2,h*1.4,.38),{position:new THREE.Vector3(x,y+h*.5,z-.1)}),Object.assign(glow(c.color,w*1.7,.9,.9),{position:new THREE.Vector3(x,y+.08,z+.25)}));
+  const pl=new THREE.PointLight(c.color,2,8);pl.position.set(x,y+.8,z+1.4);G.add(pl);
+  const d=Math.max(h/.86,w/.5);return{x,y,z,w,h,d}});
+ const y0=pos[0].y,yn=pos[n-1].y+pos[n-1].h,zc=(pos[0].z+pos[n-1].z)/2,dd=Math.max(9,(yn-y0+4)/.9);
+ wide={p:new THREE.Vector3(0,y0+1.3,zc+dd),l:new THREE.Vector3(0,(y0+yn)/2,zc)};
+ const h=+$('#hold').value,TR=1.15;K=[{a:0,d:3.2}];let t=3.2;pos.forEach((q,i)=>{K.push({a:t+TR,d:t+TR+h,i});t+=TR+h});K.push({a:t+TR+.2,d:t+TR+3.4});total=K[K.length-1].d}
+let blur=0;
+function pose(t){const P=new THREE.Vector3(),L=new THREE.Vector3();let j=K.findIndex((k,i)=>t<=k.d||i==K.length-1);
+ const at=(k,u,o)=>{if(k.i==null){o.p=wide.p.clone();o.p.z-=1.2*u;o.l=wide.l.clone()}else{const q=pos[k.i];o.l=new THREE.Vector3(q.x,q.y+q.h*.52,q.z);o.p=new THREE.Vector3(q.x*.9,q.y+q.h*.5+.15,q.z+q.d*(1-.07*u))}};
+ let A={},roll=0;blur=0;
+ if(t>=K[j].a){at(K[j],cl((t-K[j].a)/(K[j].d-K[j].a)),A)}
+ else{const k0=K[j-1],u=ease(cl((t-k0.d)/(K[j].a-k0.d))),B={};at(k0,1,A);at(K[j],0,B);const s=Math.sin(Math.PI*u),dir=j%2?1:-1;
+  A.p.lerp(B.p,u);A.l.lerp(B.l,u);A.p.x+=s*dir*1.3;roll=s*dir*.05;blur=s*7}
+ A.p.x+=Math.sin(t*1.3)*.03;A.p.y+=Math.sin(t*1.7)*.025;C.position.copy(A.p);C.lookAt(A.l);C.rotateZ(roll)}
+
+/* ---------- 2D overlay ---------- */
+function sw(txt,sz,gap){X.font=`500 ${sz}px "Share Tech Mono",monospace`;return[...txt].reduce((a,c)=>a+X.measureText(c).width+gap,-gap)}
+function sp(txt,x,y,sz,gap,a,col,gl){X.save();X.font=`500 ${sz}px "Share Tech Mono",monospace`;X.textBaseline='middle';X.globalAlpha=a;X.fillStyle=col;X.shadowColor=col;X.shadowBlur=gl;let cx=x-sw(txt,sz,gap)/2;for(const c of txt){X.fillText(c,cx,y);cx+=X.measureText(c).width+gap}X.restore()}
+function draw(t){const W=out.width,H=out.height,u=W/1080;pose(t);R.render(S,C);
+ X.filter=blur>.4?`blur(${blur*u}px)`:'none';X.drawImage(R.domElement,0,0,W,H);X.filter='none';
+ const v=X.createRadialGradient(W/2,H/2,H*.28,W/2,H/2,H*.78);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.62)');X.fillStyle=v;X.fillRect(0,0,W,H);
+ const lines=$('#title').value.toUpperCase().split('\n'),nc=lines.join('').length,show=Math.floor(nc*cl((t-.2)/1.6)),ta=.82*cl((3.9-t)/.6);let used=0;
+ if(ta>0)lines.forEach((ln,i)=>{const s=ln.slice(0,Math.max(0,show-used));used+=ln.length;if(s)sp(s,W/2+ (sw(ln,40*u,14*u)-sw(s,40*u,14*u))/2,H*.15+i*62*u,40*u,14*u,ta,'#c9d6e8',14*u)});
+ chars.forEach((c,i)=>{const k=K[i+1],a0=k.a-.15,a=cl((t-a0)/.35)*cl((k.d+.3-t)/.35);if(a>0)sp(c.name.toUpperCase(),W/2,H*.165,46*u,(.3+.28*cl((t-a0)/.9))*46*u,a,'#e4ecf8',20*u)});
+ const e=K[K.length-1],pa=cl((t-e.a-.5)/.6);
+ if(pa>0){const pw=W*.8,ph=78*u,px=(W-pw)/2,py=H*.7;X.save();X.globalAlpha=pa;X.beginPath();X.roundRect(px,py,pw,ph,ph/2);X.fillStyle='rgba(8,12,18,.65)';X.fill();X.strokeStyle='rgba(255,255,255,.28)';X.lineWidth=2*u;X.stroke();X.restore();
+  const s=30*u,g=7*u,t1=$('#o1').value.toUpperCase(),t2=$('#o2').value,w1=sw(t1,s,g),w2=sw(t2,s,g),tot=w1+w2+60*u,x0=W/2-tot/2;
+  sp(t1,x0+w1/2,py+ph/2,s,g,pa,'#e4ecf8',6*u);sp(t2,x0+w1+60*u+w2/2,py+ph/2,s,g,pa,'#3aa8ff',10*u);X.fillStyle=`rgba(255,255,255,${.45*pa})`;X.fillRect(x0+w1+30*u,py+ph*.28,2*u,ph*.44)}
+ if($('#wm').value)sp($('#wm').value,W/2,H*.962,20*u,5*u,.38,'#9fb0c8',0);}
+
+/* ---------- playback / export ---------- */
+let raf,au,dest;const sc=$('#sc');
+function stop(){cancelAnimationFrame(raf);au&&au.pause();$('#pl').textContent='Play'}
+function play(done){stop();$('#pl').textContent='Stop';const t0=performance.now();au&&(au.currentTime=0,au.play());
+ const f=()=>{const t=(performance.now()-t0)/1e3;if(t>=total){stop();draw(total-.02);sc.value=total;done&&done();return}draw(t);sc.value=t;raf=requestAnimationFrame(f)};f()}
+$('#pl').onclick=()=>$('#pl').textContent=='Stop'?stop():play();
+sc.oninput=()=>{stop();draw(+sc.value)};
+$('#mus').onchange=e=>{au=new Audio(URL.createObjectURL(e.target.files[0]));const ac=new AudioContext();dest=ac.createMediaStreamDestination();ac.createMediaElementSource(au).connect(dest);au.onplaying=()=>0};
+$('#rec').onclick=async()=>{await document.fonts.ready;if(!window.MediaRecorder)return msg('Use Chrome or Edge to export');
+ const st=out.captureStream(30);if(dest)st.addTrack(dest.stream.getAudioTracks()[0]);
+ const mt=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m)),mr=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:14e6}),ch=[];
+ mr.ondataavailable=e=>ch.push(e.data);mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:mt}));a.download='zigzag-reel.'+(mt.includes('mp4')?'mp4':'webm');a.click();msg('Saved ✓')};
+ msg('Recording…');mr.start();play(()=>setTimeout(()=>mr.stop(),400))};
+
+function size(){const w=+$('#q').value;out.width=w;out.height=w*16/9;R.setSize(w,w*16/9,false)}
+function changed(){stop();prep();list();build();$('#sc').max=total;draw(0);sc.value=0}
+$('#q').onchange=()=>{size();draw(+sc.value)};
+['mood','hold'].forEach(i=>$('#'+i).onchange=()=>{$('#hv').textContent=$('#hold').value;changed()});$('#hold').oninput=()=>$('#hv').textContent=$('#hold').value;
+['tol','cut'].forEach(i=>$('#'+i).onchange=changed);['title','o1','o2','wm'].forEach(i=>$('#'+i).oninput=()=>draw(+sc.value));
+size();changed();document.fonts.ready.then(()=>draw(+sc.value));
+</script></body></html>
