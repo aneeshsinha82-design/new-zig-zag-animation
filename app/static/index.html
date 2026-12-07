@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101014">
+  <title>Zig-Zag Animation — 3D to 2D Style Lab</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark">Z</span> ZIG-ZAG <span class="muted">/ ANIMATION LAB</span></a>
+      <span class="local-tag"><span></span> LOCAL PROCESSING</span>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">VIDEO STYLIZATION WORKSPACE · 001</p>
+      <h1>From 3D frames<br><span>to a 2D look.</span></h1>
+      <p class="intro">Experiment with a hand-drawn, cartoon-inspired finish. Your video is processed locally by this server — no paid API required.</p>
+    </section>
+
+    <section class="workspace">
+      <form id="processor">
+        <div class="section-heading"><span>01 / SOURCE VIDEO</span><span class="muted">MAX 500 MB</span></div>
+        <label class="dropzone" for="video">
+          <input id="video" name="video" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,video/x-msvideo" required>
+          <span class="upload-icon">↑</span>
+          <strong id="file-label">Drop a video here or browse</strong>
+          <small>MP4 · MOV · MKV · WEBM · AVI</small>
+        </label>
+
+        <div class="section-heading controls-title"><span>02 / STYLE CONTROLS</span><span class="muted">ADJUST THE LOOK</span></div>
+        <div class="controls">
+          <label class="control"><span>Smoothing <output id="smooth-value">7</output></span><input name="smoothing" id="smoothing" type="range" min="1" max="15" value="7" step="2"><small>Higher values soften surface texture.</small></label>
+          <label class="control"><span>Color levels <output id="color-value">8</output></span><input name="color_levels" id="color_levels" type="range" min="2" max="20" value="8"><small>Fewer levels create flatter color regions.</small></label>
+          <label class="control"><span>Edge strength <output id="edge-value">2</output></span><input name="edge_strength" id="edge_strength" type="range" min="0" max="5" value="2"><small>Set to zero for no dark outlines.</small></label>
+          <label class="control"><span>Output scale <output id="scale-value">100%</output></span><input name="scale" id="scale" type="range" min="25" max="100" value="100" step="25"><small>Lower scale reduces processing time.</small></label>
+        </div>
+
+        <button id="submit" type="submit"><span>Render stylized video</span><span>↗</span></button>
+        <p class="status" id="status" role="status">Ready. Start with a short clip for your first test.</p>
+      </form>
+
+      <aside class="info-panel">
+        <div class="section-heading"><span>WORKFLOW</span><span class="muted">LOCAL / FREE</span></div>
+        <ol class="steps">
+          <li><b>01</b><span><strong>Upload</strong><small>Select a short 3D-rendered video.</small></span></li>
+          <li><b>02</b><span><strong>Stylize</strong><small>Extract frames and apply a cartoon filter.</small></span></li>
+          <li><b>03</b><span><strong>Export</strong><small>Download the processed MP4.</small></span></li>
+        </ol>
+        <div class="note"><strong>Prototype note</strong><p>This is a classical image-processing filter. It does not yet provide AI scene understanding, rotoscoping, or temporal consistency between frames.</p></div>
+      </aside>
+    </section>
+    <footer><span>ZIG-ZAG ANIMATION · EXPERIMENTAL BUILD</span><span>BUILT FOR LOCAL USE</span></footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
