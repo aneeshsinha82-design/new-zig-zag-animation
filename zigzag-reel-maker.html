@@ -76,39 +76,39 @@ function list(){const L=$('#list');L.innerHTML='';chars.forEach((c,i)=>{const r=
 
 /* ---------- 3D scene ---------- */
 const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),S=new THREE.Scene(),C=new THREE.PerspectiveCamera(50,9/16,.1,90);
-const SH=.32,SD=.9,MOODS=[[0x05070d,0x9cc4ff,0x1b2433],[0x0d0705,0xffc48a,0x2a2019],[0x090610,0xc9a8ff,0x211a30]];
+const SH=.32,SD=.9,MOODS=[[0x05070d,0x9cc4ff,0x111824],[0x0d0705,0xffc48a,0x1c1510],[0x090610,0xc9a8ff,0x161122]];
 const gt=(()=>{const c=cv(128,128),g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
-const glow=(col,sx,sy,o)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:gt,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:o,fog:false}));s.scale.set(sx,sy,1);return s};
+const glow=(col,sx,sy,o,x=0,y=0,z=0)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:gt,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:o,fog:false}));s.scale.set(sx,sy,1);s.position.set(x,y,z);return s};
 let G=new THREE.Group(),dust,pos=[],wide={},K=[],total=10;
 S.add(G);
 function build(){S.remove(G);G.traverse(o=>{o.geometry&&o.geometry.dispose()});G=new THREE.Group();S.add(G);
  const n=chars.length,N=3+4*Math.max(n-1,1)+12,M=MOODS[+$('#mood').value];S.background=new THREE.Color(M[0]);S.fog=new THREE.FogExp2(M[0],.042);
- const sm=new THREE.MeshStandardMaterial({color:M[2],roughness:.35,metalness:.3}),cm=new THREE.MeshStandardMaterial({color:0x0b0f17,roughness:.8});
+ const sm=new THREE.MeshStandardMaterial({color:M[2],roughness:.28,metalness:.15}),cm=new THREE.MeshStandardMaterial({color:0x0b0f17,roughness:.8});
  for(let i=0;i<N;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(18,SH*(i+1),SD),sm);b.position.set(0,SH*(i+1)/2,-i*SD);G.add(b)}
  for(let j=0;j<N;j+=3)for(const s of[-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(1.3,18,1.3),cm);b.position.set(s*7.2,SH*j+7,-j*SD);G.add(b)}
- const top=SH*N;G.add(Object.assign(glow(M[1],18,18,.95),{position:new THREE.Vector3(0,top+3.5,-N*SD-1)}));
- G.add(new THREE.AmbientLight(0x4a5878,.9));const dl=new THREE.DirectionalLight(M[1],.45);dl.position.set(2,9,8);G.add(dl);
+ const top=SH*N;G.add(glow(M[1],16,16,.7,0,top+3.5,-N*SD-1));
+ G.add(new THREE.AmbientLight(0x4a5878,.55));const dl=new THREE.DirectionalLight(M[1],.45);dl.position.set(2,9,8);G.add(dl);
  const sp=new THREE.SpotLight(M[1],1.6,60,.5,.6);sp.position.set(0,top+8,-N*SD+2);sp.target.position.set(0,top-6,-N*SD+14);G.add(sp,sp.target);
  const dp=[];for(let i=0;i<600;i++)dp.push((Math.random()-.5)*16,Math.random()*top+1,4-Math.random()*(N*SD+8));
  const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));
- dust=new THREE.Points(dg,new THREE.PointsMaterial({size:.07,color:M[1],transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));G.add(dust);
- pos=chars.map((c,i)=>{const nn=3+i*4,side=i%2?1:-1,x=(i===n-1&&n>2)?0:side*(2.1+(i%3)*.45),y=SH*(nn+1),z=-nn*SD;
+ dust=new THREE.Points(dg,new THREE.PointsMaterial({map:gt,size:.12,color:M[1],transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));G.add(dust);
+ pos=chars.map((c,i)=>{const nn=3+i*4,side=i%2?1:-1,x=(i===n-1&&n>2)?0:side*(1.3+(i%3)*.3),y=SH*(nn+1),z=-nn*SD;
   if(c.tex)c.tex.dispose();c.tex=new THREE.CanvasTexture(c.cv);const a=c.cv.width/c.cv.height;let h=3.2,w=h*a;if(w>3.6){w=3.6;h=w/a}
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:c.tex,transparent:true,alphaTest:.05}));m.position.set(x,y+h/2,z);G.add(m);
-  G.add(Object.assign(glow(c.color,w*2,h*1.4,.38),{position:new THREE.Vector3(x,y+h*.5,z-.1)}),Object.assign(glow(c.color,w*1.7,.9,.9),{position:new THREE.Vector3(x,y+.08,z+.25)}));
-  const pl=new THREE.PointLight(c.color,2,8);pl.position.set(x,y+.8,z+1.4);G.add(pl);
-  const d=Math.max(h/.86,w/.5);return{x,y,z,w,h,d}});
+  G.add(glow(c.color,w*2,h*1.4,.38,x,y+h*.5,z-.1),glow(c.color,w*1.7,.9,.9,x,y+.08,z+.25));
+  const pl=new THREE.PointLight(c.color,.9,7,2);pl.position.set(x,y+.8,z+1.4);G.add(pl);
+  const d=Math.max(h/.7,w/.5);return{x,y,z,w,h,d}});
  const y0=pos[0].y,yn=pos[n-1].y+pos[n-1].h,zc=(pos[0].z+pos[n-1].z)/2,dd=Math.max(9,(yn-y0+4)/.9);
  wide={p:new THREE.Vector3(0,y0+1.3,zc+dd),l:new THREE.Vector3(0,(y0+yn)/2,zc)};
  const h=+$('#hold').value,TR=1.15;K=[{a:0,d:3.2}];let t=3.2;pos.forEach((q,i)=>{K.push({a:t+TR,d:t+TR+h,i});t+=TR+h});K.push({a:t+TR+.2,d:t+TR+3.4});total=K[K.length-1].d}
 let blur=0;
 function pose(t){const P=new THREE.Vector3(),L=new THREE.Vector3();let j=K.findIndex((k,i)=>t<=k.d||i==K.length-1);
- const at=(k,u,o)=>{if(k.i==null){o.p=wide.p.clone();o.p.z-=1.2*u;o.l=wide.l.clone()}else{const q=pos[k.i];o.l=new THREE.Vector3(q.x,q.y+q.h*.52,q.z);o.p=new THREE.Vector3(q.x*.9,q.y+q.h*.5+.15,q.z+q.d*(1-.07*u))}};
+ const at=(k,u,o)=>{if(k.i==null){o.p=wide.p.clone();o.p.z-=1.2*u;o.l=wide.l.clone();o.f=66}else{const q=pos[k.i];o.l=new THREE.Vector3(q.x,q.y+q.h*.67,q.z);o.p=new THREE.Vector3(q.x*.9,q.y+q.h*.65+.15,q.z+q.d*(1-.07*u));o.f=50}};
  let A={},roll=0;blur=0;
  if(t>=K[j].a){at(K[j],cl((t-K[j].a)/(K[j].d-K[j].a)),A)}
  else{const k0=K[j-1],u=ease(cl((t-k0.d)/(K[j].a-k0.d))),B={};at(k0,1,A);at(K[j],0,B);const s=Math.sin(Math.PI*u),dir=j%2?1:-1;
-  A.p.lerp(B.p,u);A.l.lerp(B.l,u);A.p.x+=s*dir*1.3;roll=s*dir*.05;blur=s*7}
- A.p.x+=Math.sin(t*1.3)*.03;A.p.y+=Math.sin(t*1.7)*.025;C.position.copy(A.p);C.lookAt(A.l);C.rotateZ(roll)}
+  A.p.lerp(B.p,u);A.l.lerp(B.l,u);A.f+=(B.f-A.f)*u;A.p.x+=s*dir*1.3;roll=s*dir*.05;blur=s*7}
+ A.p.x+=Math.sin(t*1.3)*.03;A.p.y+=Math.sin(t*1.7)*.025;C.fov=A.f;C.updateProjectionMatrix();C.position.copy(A.p);C.lookAt(A.l);C.rotateZ(roll)}
 
 /* ---------- 2D overlay ---------- */
 function sw(txt,sz,gap){X.font=`500 ${sz}px "Share Tech Mono",monospace`;return[...txt].reduce((a,c)=>a+X.measureText(c).width+gap,-gap)}
