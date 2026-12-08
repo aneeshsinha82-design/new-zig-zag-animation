@@ -39,6 +39,7 @@ CHOOSE ONE.</textarea>
 <canvas id="out" width="1080" height="1920"></canvas>
 <div class="bar"><button id="pl" class="p">Play</button><input type="range" id="sc" min="0" max="1" step=".01" value="0"><button id="rec">Export video</button><span id="msg"></span></div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),cv=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
@@ -162,11 +163,42 @@ function play(done){stop();$('#pl').textContent='Stop';const t0=performance.now(
 $('#pl').onclick=()=>$('#pl').textContent=='Stop'?stop():play();
 sc.oninput=()=>{stop();draw(+sc.value)};
 $('#mus').onchange=e=>{au=new Audio(URL.createObjectURL(e.target.files[0]));const ac=new AudioContext();dest=ac.createMediaStreamDestination();ac.createMediaElementSource(au).connect(dest);au.onplaying=()=>0};
-$('#rec').onclick=async()=>{await document.fonts.ready;if(!window.MediaRecorder)return msg('Use Chrome or Edge to export');
+async function exportWebm(k){
+ const ch=[];sizeForExport(k);
  const st=out.captureStream(30);if(dest)st.addTrack(dest.stream.getAudioTracks()[0]);
- const mt=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m)),mr=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:14e6}),ch=[];
- mr.ondataavailable=e=>ch.push(e.data);mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:mt}));a.download='zigzag-reel.'+(mt.includes('mp4')?'mp4':'webm');a.click();msg('Saved ✓')};
- msg('Recording… keep this tab open');recing=1;mr.start();play(()=>setTimeout(()=>{recing=0;mr.stop()},400))};
+ const mt=['video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+ if(!mt){msg('This browser cannot export video. Try Chrome or Edge.');size();draw(+sc.value);return}
+ const mr=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:14e6});
+ mr.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+ mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:mt}));a.download='zigzag-reel.webm';a.click();msg('Saved WebM');size();draw(+sc.value)};
+ msg('MP4 encoding unavailable here; exporting WebM…');recing=1;mr.start();play(()=>setTimeout(()=>{recing=0;mr.stop()},400))
+}
+function sizeForExport(k){const w=k;out.width=w;out.height=Math.round(w*16/9);R.setSize(out.width,out.height,false)}
+async function exportMP4(){
+ const k=+$ ('#q').value,fps=30,n=Math.ceil(total*fps),btn=$('#rec'),was=+sc.value;
+ stop();sizeForExport(k);
+ const w=out.width,h=out.height,cfg={codec:h>1500?'avc1.640034':'avc1.640033',width:w,height:h,bitrate:Math.round(w*h*fps*.15),framerate:fps};
+ try{
+  if(!(window.VideoEncoder&&window.VideoFrame&&window.Mp4Muxer&&(await VideoEncoder.isConfigSupported(cfg)).supported)){
+   size();draw(was);return exportWebm(k)
+  }
+  const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:w,height:h},fastStart:'in-memory'});
+  const enc=new VideoEncoder({output:(chunk,meta)=>mux.addVideoChunk(chunk,meta),error:e=>{throw e}});
+  enc.configure(cfg);
+  for(let i=0;i<n;i++){
+   draw(i/fps);
+   const frame=new VideoFrame(out,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+   enc.encode(frame,{keyFrame:i%60===0});frame.close();
+   btn.textContent='Exporting '+Math.round((i+1)/n*100)+'%';msg('Creating MP4…');
+   while(enc.encodeQueueSize>8)await new Promise(r=>setTimeout(r,5));
+  }
+  await enc.flush();enc.close();mux.finalize();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mux.target.buffer],{type:'video/mp4'}));a.download='zigzag-reel.mp4';a.click();
+  msg('MP4 saved ✓');
+ }catch(e){console.error(e);msg('MP4 export failed. Try Chrome or Edge.')}
+ finally{btn.textContent='Export MP4';size();draw(was)}
+}
+$('#rec').onclick=()=>{if(!chars.length)return msg('Add pictures first.');exportMP4()};
 
 function size(){const w=+$('#q').value;out.width=w;out.height=w*16/9;R.setSize(w,w*16/9,false)}
 function changed(){stop();prep();list();build();$('#sc').max=total;draw(0);sc.value=0}
