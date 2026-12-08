@@ -30,6 +30,7 @@ CHOOSE ONE.</textarea>
 <label><input type="checkbox" id="cut" checked> Auto-remove plain background (for non-PNG pictures)</label>
 <input type="range" id="tol" min="15" max="120" value="55" title="Background tolerance">
 <label><input type="checkbox" id="orb" checked> Floating glow orb beside each character (like the video)</label>
+<label>Distance between characters: <b id="dv">100%</b></label><input type="range" id="distance" min="0.5" max="1.5" step="0.05" value="1">
 <label>Hold on each character (seconds): <b id="hv">1.5</b></label><input type="range" id="hold" min="1" max="4" step=".1" value="1.5">
 <div class="row"><div><label>Closing text</label><input type="text" id="o1" value="FOLLOW FOR MORE"></div><div><label>Handle</label><input type="text" id="o2" value="@yourhandle"></div></div>
 <label>Small watermark (optional)</label><input type="text" id="wm" placeholder="@yourhandle">
@@ -85,7 +86,7 @@ const KS=3.5,SH=.14*KS,SD=.28*KS,WP=[0,1.6*KS,2.75*KS],WFOV=56,WPITCH=-4,PUSH=2.
 const AN=[[.26,.80,.29],[.63,.585,.16],[.17,.495,.20],[.85,.455,.15],[.375,.425,.17],[.51,.35,.125]];
 const MOODS=[[0x04060a,0x8fb8e8,0x0d121b],[0x0b0604,0xffc48a,0x17110d],[0x080510,0xc9a8ff,0x120e1c]];
 const dirP=d=>{const r=d*Math.PI/180;return new THREE.Vector3(0,Math.sin(r),-Math.cos(r))};
-const anchor=(i,n)=>{if(n<2)return[.5,AN[0][1],AN[0][2]];const t=i/(n-1)*5,k=Math.min(4,Math.floor(t)),f=t-k;return AN[k].map((v,j)=>v+(AN[k+1][j]-v)*f)};
+const anchor=(i,n)=>{let a;if(n<2)a=[.5,AN[0][1],AN[0][2]];else{const t=i/(n-1)*5,k=Math.min(4,Math.floor(t)),f=t-k;a=AN[k].map((v,j)=>v+(AN[k+1][j]-v)*f)}const d=+$ ('#distance').value;return[.5+(a[0]-.5)*d,.5+(a[1]-.5)*d,a[2]]};
 function place(a){const P=new THREE.Vector3(...WP),f=dirP(WPITCH),r=new THREE.Vector3(1,0,0),up=new THREE.Vector3().crossVectors(r,f),th=Math.tan(WFOV*Math.PI/360);
  const d=f.clone().addScaledVector(r,(2*a[0]-1)*th*9/16).addScaledVector(up,(1-2*a[1])*th).normalize();
  const t=(SH-SH*P.z/SD-P.y)/(d.y+SH*d.z/SD),F=P.clone().addScaledVector(d,t);
@@ -204,6 +205,6 @@ function size(){const w=+$('#q').value;out.width=w;out.height=w*16/9;R.setSize(w
 function changed(){stop();prep();list();build();$('#sc').max=total;draw(0);sc.value=0}
 $('#q').onchange=()=>{size();draw(+sc.value)};
 ['mood','hold'].forEach(i=>$('#'+i).onchange=()=>{$('#hv').textContent=$('#hold').value;changed()});$('#hold').oninput=()=>$('#hv').textContent=$('#hold').value;
-['tol','cut'].forEach(i=>$('#'+i).onchange=changed);['orb'].forEach(i=>$('#'+i).onchange=()=>draw(+sc.value));['title','o1','o2','wm'].forEach(i=>$('#'+i).oninput=()=>draw(+sc.value));
+['tol','cut','distance'].forEach(i=>$('#'+i).onchange=changed);$('#distance').oninput=()=>$('#dv').textContent=Math.round(+$ ('#distance').value*100)+'%';['orb'].forEach(i=>$('#'+i).onchange=()=>draw(+sc.value));['title','o1','o2','wm'].forEach(i=>$('#'+i).oninput=()=>draw(+sc.value));
 size();changed();document.fonts.ready.then(()=>draw(+sc.value));
 </script></body></html>
